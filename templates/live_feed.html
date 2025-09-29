@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="bg-white rounded-lg shadow-lg p-6 mb-8">
+    <h2 class="text-3xl font-bold text-blue-700 mb-6 text-center">Live CCTV Monitoring</h2>
+    
+    <div class="flex justify-center space-x-4 mb-6">
+        <button id="startCamera" class="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition duration-300">
+            <i class="fas fa-play-circle mr-2"></i> Start Camera
+        </button>
+        <button id="stopCamera" class="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition duration-300">
+            <i class="fas fa-stop-circle mr-2"></i> Stop Camera
+        </button>
+        <button id="captureSnapshot" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-300">
+            <i class="fas fa-camera mr-2"></i> Capture Snapshot
+        </button>
+    </div>
+    
+    <div class="border-4 border-gray-300 rounded-lg overflow-hidden mx-auto max-w-4xl relative">
+        <img id="videoFeed" src="" class="w-full" alt="Live video feed">
+        <div id="detectionStatus" class="absolute top-4 left-4 px-3 py-2 bg-black bg-opacity-50 text-white rounded-lg hidden">
+            <i class="fas fa-circle mr-2 text-red-500"></i> <span id="statusText">Anomaly Detected: </span>
+            <span id="anomalyType"></span>
+        </div>
+    </div>
+    
+    <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-blue-100 p-4 rounded-lg text-center">
+            <h3 class="text-lg font-semibold text-blue-800">Total Frames</h3>
+            <p id="totalFrames" class="text-3xl font-bold text-blue-600">0</p>
+        </div>
+        <div class="bg-green-100 p-4 rounded-lg text-center">
+            <h3 class="text-lg font-semibold text-green-800">Normal Frames</h3>
+            <p id="normalFrames" class="text-3xl font-bold text-green-600">0</p>
+        </div>
+        <div class="bg-red-100 p-4 rounded-lg text-center">
+            <h3 class="text-lg font-semibold text-red-800">Anomaly Frames</h3>
+            <p id="anomalyFrames" class="text-3xl font-bold text-red-600">0</p>
+        </div>
+    </div>
+</div>
+
+<div class="bg-white rounded-lg shadow-lg p-6">
+    <h3 class="text-2xl font-semibold mb-4">Detection Log</h3>
+    <div id="detectionLog" class="h-64 overflow-y-auto border rounded-lg p-4 bg-gray-50">
+        <p class="text-gray-500 text-center py-10">No detections yet. Start the camera to begin monitoring.</p>
+    </div>
+</div>
+
+<div class="bg-white rounded-lg shadow-lg p-6 mt-6">
+    <h3 class="text-2xl font-semibold mb-4">Detection Settings</h3>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+            <label class="block text-gray-700 mb-2">Confidence Threshold</label>
+            <input type="range" min="0" max="100" value="70" class="w-full" id="confidenceThreshold">
+            <div class="flex justify-between text-gray-600 text-sm">
+                <span>0%</span>
+                <span id="thresholdValue">70%</span>
+                <span>100%</span>
+            </div>
+        </div>
+        <div>
+            <label class="block text-gray-700 mb-2">Email Alert Threshold</label>
+            <input type="range" min="0" max="100" value="95" class="w-full" id="emailAlertThreshold">
+            <div class="flex justify-between text-gray-600 text-sm">
+                <span>0%</span>
+                <span id="emailThresholdValue">95%</span>
+                <span>100%</span>
+            </div>
+        </div>
+        <div>
+            <label class="block text-gray-700 mb-2">Anomaly Types to Detect</label>
+            <div class="space-y-2">
+                <label class="flex items-center">
+                    <input type="checkbox" class="form-checkbox anomaly-type-checkbox" value="fighting" checked>
+                    <span class="ml-2">Fighting</span>
+                </label>
+                <label class="flex items-center">
+                    <input type="checkbox" class="form-checkbox anomaly-type-checkbox" value="robbery" checked>
+                    <span class="ml-2">Robbery</span>
+                </label>
+                <label class="flex items-center">
+                    <input type="checkbox" class="form-checkbox anomaly-type-checkbox" value="vandalism" checked>
+                    <span class="ml-2">Vandalism</span>
+                </label>
+                <label class="flex items-center">
+                    <input type="checkbox" class="form-checkbox anomaly-type-checkbox" value="crowding" checked>
+                    <span class="ml-2">Crowding</span>
+                </label>
+            </div>
+        </div>
+        <div>
+            <label class="block text-gray-700 mb-2">Email Settings</label>
+            <div class="space-y-2">
+                <label class="flex items-center">
+                    <input type="checkbox" class="form-checkbox" id="emailAlertsToggle" checked>
+                    <span class="ml-2">Enable Email Alerts</span>
+                </label>
+                <div class="mt-2">
+                    <label class="block text-gray-700 text-sm mb-1">Recipient Email</label>
+                    <input type="email" id="emailRecipient" value="security@example.com" class="w-full border rounded-lg px-3 py-2">
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="mt-6 text-center">
+        <button id="saveSettings" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-300">
+            <i class="fas fa-save mr-2"></i> Save Settings
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let lastEventId = -1;  // Track the last event ID to avoid duplicates
+
+    // Function to update analytics counters
+    function updateAnalyticsCounters() {
+        fetch('/analytics_data')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('totalFrames').textContent = data.total_frames;
+                document.getElementById('normalFrames').textContent = data.normal_frames;
+                document.getElementById('anomalyFrames').textContent = data.anomaly_frames;
+            })
+            .catch(error => console.error('Error fetching analytics data:', error));
+    }
+
+    // Function to update detection log
+    function updateDetectionLog() {
+        fetch('/get_events')
+            .then(response => response.json())
+            .then(events => {
+                const detectionLog = document.getElementById('detectionLog');
+                // Clear existing log entries except the initial message
+                while (detectionLog.children.length > 1) {
+                    detectionLog.removeChild(detectionLog.lastChild);
+                }
+
+                // Add recent events (last 10)
+                const recentEvents = events.slice(0, 10);
+                recentEvents.forEach(event => {
+                    const logEntry = document.createElement('div');
+                    logEntry.className = 'mb-3 p-3 bg-red-50 border-l-4 border-red-500';
+                    logEntry.innerHTML = `
+                        <div class="flex justify-between">
+                            <span class="font-semibold text-red-700">${event.type}</span>
+                            <span class="text-sm text-gray-500">${event.timestamp}</span>
+                        </div>
+                        <div class="text-sm text-gray-600">Confidence: ${(event.confidence * 100).toFixed(1)}%</div>
+                    `;
+                    detectionLog.appendChild(logEntry);
+                });
+
+                // Update last event ID
+                if (recentEvents.length > 0) {
+                    lastEventId = recentEvents[0].id;
+                }
+            })
+            .catch(error => console.error('Error fetching events:', error));
+    }
+
+    // Update counters and log every 2 seconds
+    setInterval(() => {
+        updateAnalyticsCounters();
+        updateDetectionLog();
+    }, 2000);
+
+    document.getElementById('startCamera').addEventListener('click', function() {
+        fetch('/start_camera')
+            .then(response => response.json())
+            .then(data => {
+                console.log(data.status);
+                // Update the video feed
+                document.getElementById('videoFeed').src = "{{ url_for('video_feed') }}?" + new Date().getTime();
+                // Start updating counters immediately
+                updateAnalyticsCounters();
+                updateDetectionLog();
+            });
+    });
+
+    document.getElementById('stopCamera').addEventListener('click', function() {
+        fetch('/stop_camera')
+            .then(response => response.json())
+            .then(data => {
+                console.log(data.status);
+                // Stop the video feed
+                document.getElementById('videoFeed').src = "";
+                document.getElementById('detectionStatus').classList.add('hidden');
+            });
+    });
+
+    document.getElementById('captureSnapshot').addEventListener('click', function() {
+        // This would capture the current frame
+        const videoFeed = document.getElementById('videoFeed');
+        const canvas = document.createElement('canvas');
+        canvas.width = videoFeed.videoWidth;
+        canvas.height = videoFeed.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(videoFeed, 0, 0, canvas.width, canvas.height);
+
+        // Convert canvas to image and download
+        canvas.toBlob(function(blob) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'anomaly-snapshot-' + new Date().toISOString().replace(/:/g, '-') + '.jpg';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showNotification('Snapshot captured successfully!', 'success');
+        });
+    });
+
+    // Confidence threshold slider
+    const thresholdSlider = document.getElementById('confidenceThreshold');
+    const thresholdValue = document.getElementById('thresholdValue');
+
+    thresholdSlider.addEventListener('input', function() {
+        thresholdValue.textContent = this.value + '%';
+    });
+
+    // Email alert threshold slider
+    const emailThresholdSlider = document.getElementById('emailAlertThreshold');
+    const emailThresholdValue = document.getElementById('emailThresholdValue');
+
+    emailThresholdSlider.addEventListener('input', function() {
+        emailThresholdValue.textContent = this.value + '%';
+    });
+
+    // Save settings button
+    document.getElementById('saveSettings').addEventListener('click', function() {
+        const confidenceThreshold = parseInt(thresholdSlider.value) / 100;
+        const emailAlertThreshold = parseInt(emailThresholdSlider.value) / 100;
+        const emailAlerts = document.getElementById('emailAlertsToggle').checked;
+        const fromEmail = document.getElementById('fromEmail').value;
+        const toEmail = document.getElementById('toEmail').value;
+
+        // Get selected anomaly types
+        const selectedAnomalyTypes = [];
+        document.querySelectorAll('.anomaly-type-checkbox:checked').forEach(checkbox => {
+            selectedAnomalyTypes.push(checkbox.value);
+        });
+
+        // Send settings to server
+        fetch('/update_settings', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                confidence_threshold: confidenceThreshold,
+                email_alert_threshold: emailAlertThreshold,
+                email_alerts: emailAlerts,
+                from_email: fromEmail,
+                to_email: toEmail,
+                anomaly_types: selectedAnomalyTypes
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                showNotification('Settings saved successfully!', 'success');
+            } else {
+                showNotification('Failed to save settings', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showNotification('Failed to save settings', 'error');
+        });
+    });
+
+    // Load settings on page load
+    fetch('/get_settings')
+        .then(response => response.json())
+        .then(settings => {
+            // Set confidence threshold
+            thresholdSlider.value = settings.confidence_threshold * 100;
+            thresholdValue.textContent = Math.round(settings.confidence_threshold * 100) + '%';
+
+            // Set email alert threshold
+            emailThresholdSlider.value = settings.email_alert_threshold * 100;
+            emailThresholdValue.textContent = Math.round(settings.email_alert_threshold * 100) + '%';
+
+            // Set email alerts toggle
+            document.getElementById('emailAlertsToggle').checked = settings.email_alerts;
+
+            // Set from and to email (assuming these elements exist)
+            const fromEmailInput = document.getElementById('fromEmail');
+            const toEmailInput = document.getElementById('toEmail');
+            if (fromEmailInput) fromEmailInput.value = settings.from_email;
+            if (toEmailInput) toEmailInput.value = settings.to_email;
+
+            // Set anomaly types
+            document.querySelectorAll('.anomaly-type-checkbox').forEach(checkbox => {
+                checkbox.checked = settings.anomaly_types.includes(checkbox.value);
+            });
+        })
+        .catch(error => console.error('Error loading settings:', error));
+
+    function showNotification(message, type) {
+        // Create notification element
+        const notification = document.createElement('div');
+        notification.className = `fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white ${
+            type === 'error' ? 'bg-red-600' :
+            type === 'success' ? 'bg-green-600' : 'bg-blue-600'
+        }`;
+        notification.textContent = message;
+        notification.style.zIndex = '1000';
+
+        document.body.appendChild(notification);
+
+        setTimeout(() => {
+            notification.remove();
+        }, 3000);
+    }
+</script>
+{% endblock %}

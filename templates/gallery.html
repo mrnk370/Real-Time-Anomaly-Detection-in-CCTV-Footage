@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="bg-white rounded-lg shadow-lg p-6">
+    <h2 class="text-3xl font-bold text-blue-700 mb-6 text-center">Anomaly Event Gallery</h2>
+    
+    <div class="flex justify-between items-center mb-6">
+        <div class="flex space-x-2">
+            <button id="allEvents" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition duration-300">
+                All Events
+            </button>
+            <button id="fightingFilter" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition duration-300">
+                Fighting
+            </button>
+            <button id="robberyFilter" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition duration-300">
+                Robbery
+            </button>
+            <button id="crowdingFilter" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition duration-300">
+                Crowding
+            </button>
+        </div>
+        
+        <div class="flex items-center space-x-2">
+            <span class="text-gray-600">Sort by:</span>
+            <select id="sortSelect" class="border rounded-lg px-3 py-2">
+                <option value="recent">Most Recent</option>
+                <option value="confidence">Confidence</option>
+                <option value="type">Anomaly Type</option>
+            </select>
+        </div>
+    </div>
+    
+    <div id="galleryContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for event in events %}
+        <div class="event-card border rounded-lg overflow-hidden shadow-md hover:shadow-lg transition duration-300" data-type="{{ event.type }}" data-confidence="{{ event.confidence }}" data-timestamp="{{ event.timestamp }}">
+            <div class="relative">
+                <img src="{{ url_for('static', filename=event.image_path) if event.image_path.startswith('uploads/') else event.image_path }}" 
+                     alt="Anomaly detection: {{ event.type }}" class="w-full h-48 object-cover">
+                <span class="absolute top-2 right-2 px-2 py-1 bg-red-600 text-white rounded-full text-xs font-semibold">
+                    {{ event.type }}
+                </span>
+                <span class="absolute top-2 left-2 px-2 py-1 bg-blue-600 text-white rounded-full text-xs font-semibold">
+                    {{ (event.confidence * 100) | int }}%
+                </span>
+            </div>
+            <div class="p-4">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-gray-500 text-sm">{{ event.timestamp }}</span>
+                    <button class="download-btn text-blue-600 hover:text-blue-800" data-id="{{ event.id }}">
+                        <i class="fas fa-download"></i>
+                    </button>
+                </div>
+                <p class="text-gray-700 mb-3">Anomaly detected with high confidence. Immediate attention recommended.</p>
+                <div class="flex justify-between items-center">
+                    <button class="email-btn px-3 py-1 bg-blue-100 text-blue-700 rounded-lg text-sm hover:bg-blue-200 transition duration-300">
+                        <i class="fas fa-envelope mr-1"></i> Email Alert
+                    </button>
+                    <button class="delete-btn px-3 py-1 bg-red-100 text-red-700 rounded-lg text-sm hover:bg-red-200 transition duration-300" data-id="{{ event.id }}">
+                        <i class="fas fa-trash-alt mr-1"></i> Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="text-center py-12 col-span-3">
+            <i class="fas fa-inbox text-4xl text-gray-400 mb-4"></i>
+            <h3 class="text-xl font-semibold text-gray-500">No anomaly events detected yet</h3>
+            <p class="text-gray-400 mt-2">Anomaly events will appear here once detected by the system.</p>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% if events %}
+    <div class="mt-8 flex justify-center">
+        <nav class="inline-flex rounded-md shadow">
+            <a href="#" class="py-2 px-4 border border-gray-300 bg-white text-blue-600 hover:bg-gray-50 rounded-l-md">
+                Previous
+            </a>
+            <a href="#" class="py-2 px-4 border border-gray-300 bg-blue-600 text-white border-l-0">
+                1
+            </a>
+            <a href="#" class="py-2 px-4 border border-gray-300 bg-white text-blue-600 hover:bg-gray-50 border-l-0">
+                2
+            </a>
+            <a href="#" class="py-2 px-4 border border-gray-300 bg-white text-blue-600 hover:bg-gray-50 border-l-0 rounded-r-md">
+                Next
+            </a>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Filter functionality
+        const allEventsBtn = document.getElementById('allEvents');
+        const fightingFilterBtn = document.getElementById('fightingFilter');
+        const robberyFilterBtn = document.getElementById('robberyFilter');
+        const crowdingFilterBtn = document.getElementById('crowdingFilter');
+        const sortSelect = document.getElementById('sortSelect');
+        
+        // Filter buttons functionality
+        allEventsBtn.addEventListener('click', function() {
+            filterEvents('all');
+            updateButtonStyles('all');
+        });
+        
+        fightingFilterBtn.addEventListener('click', function() {
+            filterEvents('fighting');
+            updateButtonStyles('fighting');
+        });
+        
+        robberyFilterBtn.addEventListener('click', function() {
+            filterEvents('robbery');
+            updateButtonStyles('robbery');
+        });
+        
+        crowdingFilterBtn.addEventListener('click', function() {
+            filterEvents('crowding');
+            updateButtonStyles('crowding');
+        });
+        
+        // Sort functionality
+        sortSelect.addEventListener('change', function() {
+            sortEvents(this.value);
+        });
+        
+        // Download button functionality
+        document.querySelectorAll('.download-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const eventId = this.getAttribute('data-id');
+                window.location.href = `/download_event/${eventId}`;
+            });
+        });
+        
+        // Delete button functionality
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const eventId = this.getAttribute('data-id');
+                if (confirm('Are you sure you want to delete this event?')) {
+                    fetch(`/delete_event/${eventId}`, {
+                        method: 'POST'
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            this.closest('.event-card').remove();
+                            showNotification('Event deleted successfully', 'success');
+                            // Refresh events if empty
+                            if (document.querySelectorAll('.event-card').length === 0) {
+                                refreshEvents();
+                            }
+                        } else {
+                            showNotification(data.message || 'Failed to delete event', 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        showNotification('Failed to delete event', 'error');
+                    });
+                }
+            });
+        });
+        
+        // Email button functionality
+        document.querySelectorAll('.email-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const card = this.closest('.event-card');
+                const eventType = card.getAttribute('data-type');
+                const confidence = card.getAttribute('data-confidence');
+                const timestamp = card.getAttribute('data-timestamp');
+                
+                sendEmailAlert(eventType, confidence, timestamp);
+            });
+        });
+        
+        function filterEvents(type) {
+            const eventCards = document.querySelectorAll('.event-card');
+            eventCards.forEach(card => {
+                if (type === 'all' || card.getAttribute('data-type') === type) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+        
+        function updateButtonStyles(activeFilter) {
+            const buttons = [allEventsBtn, fightingFilterBtn, robberyFilterBtn, crowdingFilterBtn];
+            
+            buttons.forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('bg-gray-200', 'text-gray-700');
+            });
+            
+            if (activeFilter === 'all') {
+                allEventsBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                allEventsBtn.classList.add('bg-blue-600', 'text-white');
+            } else if (activeFilter === 'fighting') {
+                fightingFilterBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                fightingFilterBtn.classList.add('bg-blue-600', 'text-white');
+            } else if (activeFilter === 'robbery') {
+                robberyFilterBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                robberyFilterBtn.classList.add('bg-blue-600', 'text-white');
+            } else if (activeFilter === 'crowding') {
+                crowdingFilterBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                crowdingFilterBtn.classList.add('bg-blue-600', 'text-white');
+            }
+        }
+        
+        function sortEvents(criteria) {
+            // This would be implemented to actually sort the events
+            showNotification(`Sorted by ${criteria}`, 'info');
+        }
+        
+        function refreshEvents() {
+            fetch('/get_events')
+                .then(response => response.json())
+                .then(events => {
+                    const galleryContainer = document.getElementById('galleryContainer');
+                    galleryContainer.innerHTML = '';
+                    
+                    if (events.length === 0) {
+                        galleryContainer.innerHTML = `
+                            <div class="text-center py-12 col-span-3">
+                                <i class="fas fa-inbox text-4xl text-gray-400 mb-4"></i>
+                                <h3 class="text-xl font-semibold text-gray-500">No anomaly events detected yet</h3>
+                                <p class="text-gray-400 mt-2">Anomaly events will appear here once detected by the system.</p>
+                            </div>
+                        `;
+                        return;
+                    }
+                    
+                    events.forEach(event => {
+                        const eventCard = document.createElement('div');
+                        eventCard.className = 'event-card border rounded-lg overflow-hidden shadow-md hover:shadow-lg transition duration-300';
+                        eventCard.setAttribute('data-type', event.type);
+                        eventCard.setAttribute('data-confidence', event.confidence);
+                        eventCard.setAttribute('data-timestamp', event.timestamp);
+                        
+                        eventCard.innerHTML = `
+                            <div class="relative">
+                                <img src="${event.image_path.startsWith('uploads/') ? '/static/' + event.image_path : event.image_path}" 
+                                     alt="Anomaly detection: ${event.type}" class="w-full h-48 object-cover">
+                                <span class="absolute top-2 right-2 px-2 py-1 bg-red-600 text-white rounded-full text-xs font-semibold">
+                                    ${event.type}
+                                </span>
+                                <span class="absolute top-2 left-2 px-2 py-1 bg-blue-600 text-white rounded-full text-xs font-semibold">
+                                    ${Math.round(event.confidence * 100)}%
+                                </span>
+                            </div>
+                            <div class="p-4">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-gray-500 text-sm">${event.timestamp}</span>
+                                    <button class="download-btn text-blue-600 hover:text-blue-800" data-id="${event.id}">
+                                        <i class="fas fa-download"></i>
+                                    </button>
+                                </div>
+                                <p class="text-gray-700 mb-3">Anomaly detected with high confidence. Immediate attention recommended.</p>
+                                <div class="flex justify-between items-center">
+                                    <button class="email-btn px-3 py-1 bg-blue-100 text-blue-700 rounded-lg text-sm hover:bg-blue-200 transition duration-300">
+                                        <i class="fas fa-envelope mr-1"></i> Email Alert
+                                    </button>
+                                    <button class="delete-btn px-3 py-1 bg-red-100 text-red-700 rounded-lg text-sm hover:bg-red-200 transition duration-300" data-id="${event.id}">
+                                        <i class="fas fa-trash-alt mr-1"></i> Delete
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                        
+                        galleryContainer.appendChild(eventCard);
+                    });
+                    
+                    // Reattach event listeners to new buttons
+                    attachEventListeners();
+                })
+                .catch(error => {
+                    console.error('Error fetching events:', error);
+                });
+        }
+        
+        function attachEventListeners() {
+            // Reattach delete button functionality
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const eventId = this.getAttribute('data-id');
+                    if (confirm('Are you sure you want to delete this event?')) {
+                        fetch(`/delete_event/${eventId}`, {
+                            method: 'POST'
+                        })
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.success) {
+                                this.closest('.event-card').remove();
+                                showNotification('Event deleted successfully', 'success');
+                                // Refresh events if empty
+                                if (document.querySelectorAll('.event-card').length === 0) {
+                                    refreshEvents();
+                                }
+                            } else {
+                                showNotification(data.message || 'Failed to delete event', 'error');
+                            }
+                        })
+                        .catch(error => {
+                            console.error('Error:', error);
+                            showNotification('Failed to delete event', 'error');
+                        });
+                    }
+                });
+            });
+            
+            // Reattach download button functionality
+            document.querySelectorAll('.download-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const eventId = this.getAttribute('data-id');
+                    window.location.href = `/download_event/${eventId}`;
+                });
+            });
+            
+            // Reattach email button functionality
+            document.querySelectorAll('.email-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const card = this.closest('.event-card');
+                    const eventType = card.getAttribute('data-type');
+                    const confidence = card.getAttribute('data-confidence');
+                    const timestamp = card.getAttribute('data-timestamp');
+                    
+                    sendEmailAlert(eventType, confidence, timestamp);
+                });
+            });
+        }
+        
+        function sendEmailAlert(eventType, confidence, timestamp) {
+            // This would send an email alert
+            fetch('/send_email_alert', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    eventType: eventType,
+                    confidence: confidence,
+                    timestamp: timestamp
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('Email alert sent successfully', 'success');
+                } else {
+                    showNotification('Failed to send email alert', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showNotification('Failed to send email alert', 'error');
+            });
+        }
+        
+        function showNotification(message, type) {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white ${
+                type === 'error' ? 'bg-red-600' : 
+                type === 'success' ? 'bg-green-600' : 'bg-blue-600'
+            }`;
+            notification.textContent = message;
+            notification.style.zIndex = '1000';
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+    });
+</script>
+{% endblock %}

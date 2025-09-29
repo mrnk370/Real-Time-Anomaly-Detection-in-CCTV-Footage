@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anomaly Detection Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body class="bg-gray-100">
+    <nav class="bg-blue-600 text-white shadow-lg">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-4">
+                    <i class="fas fa-shield-alt text-2xl"></i>
+                    <h1 class="text-2xl font-bold">Anomaly Detection Dashboard</h1>
+                </div>
+                <div class="flex space-x-6">
+                    <a href="{{ url_for('home') }}" class="hover:text-blue-200 transition duration-300">
+                        <i class="fas fa-home mr-1"></i> Home
+                    </a>
+                    <a href="{{ url_for('live_feed') }}" class="hover:text-blue-200 transition duration-300">
+                        <i class="fas fa-video mr-1"></i> Live Feed
+                    </a>
+                    <a href="{{ url_for('upload') }}" class="hover:text-blue-200 transition duration-300">
+                        <i class="fas fa-upload mr-1"></i> Upload
+                    </a>
+                    <a href="{{ url_for('analytics') }}" class="hover:text-blue-200 transition duration-300">
+                        <i class="fas fa-chart-bar mr-1"></i> Analytics
+                    </a>
+                    <a href="{{ url_for('gallery') }}" class="hover:text-blue-200 transition duration-300">
+                        <i class="fas fa-images mr-1"></i> Gallery
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-4 py-8">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="bg-gray-800 text-white py-6 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p>&copy; 2025 Anomaly Detection System. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/scripts.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
